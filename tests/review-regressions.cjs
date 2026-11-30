@@ -15,7 +15,7 @@ const names = ['state', 'BUNDLED_BOOKS', 'normalizeSettings', 'normalizeWords', 
   'analysisHTML', 'wordDetailHTML', 'reviewDetailHTML',
   'searchAllBooks', 'performLookup', 'openLookupFromContext', 'closeLookup', 'navigateToTab', 'switchBook',
   'bindStaticEvents', 'playAudio', 'playTTS', 'renderFlow', 'saveBookWithLookupIndex', 'rateWord', 'markWordVeryFamiliar',
-  'wordFlashPools', 'pickFlashWord', 'bindWordFlash', 'phoneticWithAudioHTML'];
+  'wordFlashPools', 'pickFlashWord', 'bindWordFlash', 'phoneticWithAudioHTML', 'getBookCatalog'];
 
 function element() {
   const children = new Map();
@@ -147,6 +147,29 @@ test('all bundled books normalize without changing IDs; metadata counts and vers
     assert.equal(book.version, raw.version, book.id);
     assert.deepEqual(Array.from(normalized.words, w => w.id), raw.words.map(w => w.id));
   }
+});
+
+test('advanced reading follows GRE and keeps previously imported progress under one catalog entry', async () => {
+  const a = app();
+  const id = 'advanced_reading';
+  const word = { id: 'specialized', word: 'specialized' };
+  a.tables.books.set(id, { id, name: 'Imported reading', words: [word] });
+  const progress = { bookId: id, wordId: word.id, learnedDate: '2026-11-30' };
+  a.tables.progress.set(id + ':' + word.id, progress);
+  a.tables.meta.set('custom-book-catalog', { books: [{ id, name: 'Imported reading' }, { id: 'test', name: '测试词书' }] });
+  const ordered = Array.from(await a.getBookCatalog(), book => book.id);
+  assert.equal(ordered[ordered.indexOf('gre_2000') + 1], id);
+  assert.equal(ordered.filter(bookId => bookId === id).length, 1);
+  assert.ok(ordered.includes('test'));
+  a.context.fetch = async url => {
+    assert.equal(url, './advanced_reading.json');
+    return { ok: true, json: async () => ({ words: [word] }) };
+  };
+  const loaded = await a.loadBookById(id);
+  assert.equal(loaded.builtin, true);
+  assert.equal(loaded.words[0].id, word.id);
+  assert.deepEqual(a.tables.meta.get('lookup-headwords:' + id).headwords, [word.word]);
+  assert.deepEqual(a.tables.progress.get(id + ':' + word.id), progress);
 });
 
 test('offline bundled and custom caches receive the same word validation', async () => {

@@ -14,7 +14,8 @@ const names = ['state', 'BUNDLED_BOOKS', 'normalizeSettings', 'normalizeWords', 
   'nextStatsQuizQuestion', 'renderReview', 'playRemotePronunciation', 'stopPronunciationPlayback', 'localDate', 'answerQuiz', 'answerSpelling',
   'analysisHTML', 'wordDetailHTML', 'reviewDetailHTML',
   'searchAllBooks', 'performLookup', 'openLookupFromContext', 'closeLookup', 'navigateToTab', 'switchBook',
-  'bindStaticEvents', 'playAudio', 'playTTS', 'renderFlow', 'saveBookWithLookupIndex', 'rateWord', 'markWordVeryFamiliar'];
+  'bindStaticEvents', 'playAudio', 'playTTS', 'renderFlow', 'saveBookWithLookupIndex', 'rateWord', 'markWordVeryFamiliar',
+  'wordFlashPools', 'pickFlashWord', 'bindWordFlash', 'phoneticWithAudioHTML'];
 
 function element() {
   const children = new Map();
@@ -725,6 +726,117 @@ test('stale recorded audio failures cannot interrupt a newer sentence reading', 
   assert.equal(spoken.length, 1);
   assert.equal(a.state.ttsPlayback.utterance.text, 'A sentence');
   assert.equal(sentenceButton.attributes['aria-pressed'], 'true');
+});
+
+test('word flash partitions progress and reweights only the available local word pools', async () => {
+  const a = app();
+  const book = a.state.book;
+  book.words.push(
+    { id: 'c', word: 'gamma' }, { id: 'd', word: 'delta' }, { id: 'e', word: 'epsilon' });
+  a.tables.progress.set('test:b', { bookId: 'test', wordId: 'b', learnedDate: '2026-11-25' });
+  a.tables.progress.set('test:c', { bookId: 'test', wordId: 'c', learnedDate: '2026-11-25', spellingWrong: 1 });
+  a.tables.progress.set('test:d', { bookId: 'test', wordId: 'd', learnedDate: '2026-11-25', relearnQueuedAt: 1 });
+  a.tables.progress.set('test:e', { bookId: 'test', wordId: 'e', skippedAt: 1 });
+  const other = a.BUNDLED_BOOKS[0];
+  a.tables.books.set(other.id, { id: other.id, words: [{ word: 'alpha' }, { word: 'outside' }] });
+  a.tables.meta.set('lookup-headwords:' + other.id, { headwords: ['alpha', 'outside'] });
+  const pools = await a.wordFlashPools(book);
+  assert.deepEqual(Array.from(pools, ({ items, weight }) => [weight, Array.from(items, item => item.term ?? item.word.word)]),
+    [[30, ['outside']], [20, ['alpha', 'delta']], [30, ['beta']], [20, ['gamma']]]);
+  let roll;
+  a.context.nextRandom = () => roll;
+  vm.runInContext('Math.random = nextRandom', a.context);
+  for (const [value, expected] of [[0, 0], [0.299, 0], [0.3, 1], [0.499, 1], [0.5, 2], [0.799, 2], [0.8, 3], [0.999, 3]]) {
+    roll = value;
+    assert.ok(pools[expected].items.includes(a.pickFlashWord(pools)));
+  }
+  a.tables.books.delete(other.id);
+  const local = await a.wordFlashPools(book);
+  assert.deepEqual(Array.from(local, pool => pool.weight), [20, 30, 20]);
+  roll = 0.28;
+  assert.ok(local[0].items.includes(a.pickFlashWord(local)));
+  roll = 0.29;
+  assert.ok(local[1].items.includes(a.pickFlashWord(local)));
+});
+
+test('word flash left and right swipes navigate history without drawing a replacement', async () => {
+  const a = app();
+  vm.runInContext('Math.random = () => 0', a.context);
+  await a.bindWordFlash();
+  const track = a.document.querySelector('#wordFlashTrack');
+  const entry = a.document.querySelector('#wordFlashEntry');
+  const previous = a.document.querySelector('#previousFlashWord');
+  track.setPointerCapture = () => {};
+  const swipe = async (x, y) => {
+    const start = { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 100, clientY: 100, target: { closest: () => null } };
+    track.listeners.pointerdown(start);
+    await track.listeners.pointerup({ ...start, clientX: x, clientY: y });
+  };
+  assert.match(entry.innerHTML, />alpha</);
+  assert.equal(previous.disabled, true);
+  await swipe(100, 20);
+  assert.match(entry.innerHTML, />alpha</);
+  await swipe(30, 103);
+  assert.match(entry.innerHTML, />beta</);
+  assert.equal(previous.disabled, false);
+  a.context.nextRandom = () => assert.fail("History navigation drew a fresh word");
+  vm.runInContext('Math.random = nextRandom', a.context);
+  await swipe(180, 101);
+  assert.match(entry.innerHTML, />alpha</);
+  assert.equal(previous.disabled, true);
+  await a.document.querySelector('#nextFlashWord').listeners.click();
+  assert.match(entry.innerHTML, />beta</);
+});
+
+test('word flash plays separate accents for the shown entry and opens the exact wordbook result with focus restored', async () => {
+  const a = app();
+  const other = a.BUNDLED_BOOKS[0];
+  a.tables.books.set(other.id, { id: other.id, words: [
+    { id: 'a', word: 'outside', phonetic: '英 /outside/', meaning: '外部释义' }
+  ] });
+  a.tables.meta.set('lookup-headwords:' + other.id, { headwords: ['outside'] });
+  vm.runInContext('Math.random = () => 0', a.context);
+  await a.bindWordFlash();
+  const entry = a.document.querySelector('#wordFlashEntry');
+  const original = entry.innerHTML;
+  assert.match(original, /<button class="word-flash-word".*>outside<\/button>/);
+  assert.match(original, /phonetic-text">英 \/outside\/<\/span><button[^>]+data-pronunciation-type="1"/);
+  assert.match(original, /data-pronunciation-type="2"[^>]+>美<svg/);
+  for (const phonetic of ["", "/outside/", "美 /outside/"]) {
+    const word = { word: "outside", phonetic };
+    const rendered = a.phoneticWithAudioHTML(word, true, true);
+    assert.equal((rendered.match(/data-pronunciation-type=/g) || []).length, 2);
+  }
+
+  const buttons = [];
+  for (const type of [1, 2]) {
+    const audioButton = element();
+    buttons.push(audioButton);
+    audioButton.dataset.pronunciationType = String(type);
+    let stopped = false;
+    const playing = entry.listeners.click({
+      target: { closest: selector => selector === "[data-pronunciation-type]" ? audioButton : null },
+      stopPropagation() { stopped = true; }
+    });
+    assert.equal(stopped, true);
+    const audio = a.audio.at(-1);
+    assert.match(audio.src, new RegExp("outside&type=" + type + "$"));
+    assert.equal(audioButton.attributes["aria-pressed"], "true");
+    assert.equal(a.state.lookupWord, null);
+    audio.resolve();
+    await playing;
+  }
+  assert.equal(buttons[0].attributes["aria-pressed"], "false");
+
+  const wordButton = element();
+  await entry.listeners.click({ target: { closest: selector => selector === '.word-flash-word' ? wordButton : null } });
+  assert.equal(a.state.lookupWord.word.meaning, '外部释义');
+  assert.equal(a.state.lookupWord.bookId, other.id);
+  assert.equal(buttons[1].attributes['aria-pressed'], 'false');
+  a.closeLookup();
+  assert.equal(a.state.lookupWord, null);
+  assert.equal(wordButton.focused.preventScroll, true);
+  assert.equal(entry.innerHTML, original);
 });
 
 test('daily complete places lookup above compact summary and keeps word flash accessible', async () => {

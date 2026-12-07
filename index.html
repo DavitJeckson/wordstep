@@ -401,7 +401,7 @@
     }
     .analysis { color: var(--ink); font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
     .analysis-section + .analysis-section { margin-top: 10px; }
-    .analysis p, .analysis ul, .analysis ol { margin: 0 0 12px; }
+    .analysis p, .analysis ul, .analysis ol, .analysis blockquote { margin: 0 0 12px; }
     .analysis > :last-child, .analysis-section > :last-child { margin-bottom: 0; }
     .analysis h1, .analysis h2, .analysis h3, .analysis h4, .analysis h5, .analysis h6 {
       margin: 16px 0 7px;
@@ -416,6 +416,14 @@
     .analysis > :first-child, .analysis-section > :first-child { margin-top: 0; }
     .analysis ul, .analysis ol { padding-left: 1.5em; }
     .analysis li + li { margin-top: 4px; }
+    .analysis blockquote {
+      padding: 8px 12px;
+      border-inline-start: 3px solid var(--guide);
+      border-radius: 0 8px 8px 0;
+      background: var(--surface-2);
+      color: #3b4154;
+    }
+    .analysis blockquote > :last-child { margin-bottom: 0; }
     .analysis a { color: var(--accent-dark); text-decoration: underline; overflow-wrap: anywhere; }
     .analysis code { padding: 1px 4px; border-radius: 4px; background: var(--surface-2); font-size: .92em; }
     .analysis-label {
@@ -464,8 +472,6 @@
     details.info-section[open] summary::after { transform: rotate(45deg); }
     .detail-body {
       margin: 0 0 12px var(--section-indent);
-      padding-inline-start: 10px;
-      border-inline-start: 1px solid var(--guide);
     }
     .example, .phrase-item {
       display: flex;
@@ -823,7 +829,7 @@
     .review-detail { margin: 0 0 14px var(--section-indent); padding-inline-start: 10px; border-inline-start: 1px solid var(--guide); }
     .review-detail .chip-list:not(:empty) { margin: 10px 0; }
     .review-detail .analysis-details { margin-bottom: 14px; }
-    .review-detail .analysis-details .detail-body { margin-inline-start: 0; padding-inline-start: 0; border-inline-start: 0; }
+    .review-detail .analysis-details .detail-body { margin-inline-start: 0; }
     .review-result-count { color: var(--muted); font-size: 12px; font-weight: 650; }
 
     .quiz-kind {
@@ -2045,7 +2051,7 @@
     function analysisMarkdownHTML(value, enableLookup = false, excludeWord = "") {
       const lines = String(value).replace(/\r\n?/g, "\n").trim().split("\n");
       const blocks = [];
-      let paragraph = [], items = [], listType = "", listStart = 1;
+      let paragraph = [], items = [], quoteLines = [], listType = "", listStart = 1;
       const flushParagraph = () => {
         if (paragraph.length) blocks.push(`<p>${paragraph.join("<br>")}</p>`);
         paragraph = [];
@@ -2054,8 +2060,22 @@
         if (items.length) blocks.push(`<${listType}${listType === "ol" && listStart !== 1 ? ` start="${listStart}"` : ""}>${items.map(item => `<li>${item}</li>`).join("")}</${listType}>`);
         items = []; listType = ""; listStart = 1;
       };
+      const flushQuote = () => {
+        if (quoteLines.length) {
+          const inner = analysisMarkdownHTML(quoteLines.join("\n"), enableLookup, excludeWord);
+          if (inner) blocks.push(`<blockquote>${inner}</blockquote>`);
+        }
+        quoteLines = [];
+      };
       for (const line of lines) {
-        if (!line.trim()) { flushParagraph(); flushList(); continue; }
+        if (!line.trim()) { flushParagraph(); flushList(); flushQuote(); continue; }
+        const quote = line.match(/^ {0,3}> ?(.*)$/);
+        if (quote) {
+          flushParagraph(); flushList();
+          quoteLines.push(quote[1]);
+          continue;
+        }
+        flushQuote();
         const heading = line.match(/^ {0,3}(#{1,6})[ \t]+(.+?)\s*$/);
         if (heading) {
           flushParagraph(); flushList();
@@ -2079,7 +2099,7 @@
         flushList();
         paragraph.push(analysisInlineHTML(line.trim(), enableLookup, excludeWord));
       }
-      flushParagraph(); flushList();
+      flushParagraph(); flushList(); flushQuote();
       return blocks.join("");
     }
 

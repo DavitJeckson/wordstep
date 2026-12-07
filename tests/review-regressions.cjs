@@ -377,6 +377,10 @@ anticipate 常译为“预期、预料”。
   assert.match(safe, /href="https:\/\/example\.com"/);
   assert.match(a.analysisHTML('第一行\n第二行'), /<p>第一行<br>第二行<\/p>/);
   assert.match(a.analysisHTML('【旧格式】内容一\n【第二段】内容二'), /【第二段】<\/strong><p>内容二<\/p>/);
+  const quoted = a.analysisHTML('【AI讲解】\n> The **party** was lit.\n> 这个派对嗨翻了。\n>\n> Second <tag> quote.', true, 'lit');
+  assert.match(quoted, /<blockquote><p><button class="lookup-word" type="button" data-lookup-word="The">The<\/button> <strong><button class="lookup-word" type="button" data-lookup-word="party">party<\/button><\/strong> <button class="lookup-word" type="button" data-lookup-word="was">was<\/button> <strong class="word-highlight">lit<\/strong>\.<br>这个派对嗨翻了。<\/p><p><button class="lookup-word" type="button" data-lookup-word="Second">Second<\/button> &lt;<button class="lookup-word" type="button" data-lookup-word="tag">tag<\/button>&gt; <button class="lookup-word" type="button" data-lookup-word="quote">quote<\/button>\.<\/p><\/blockquote>/);
+  assert.doesNotMatch(quoted, /&gt;\s*The|<tag>/);
+  assert.match(a.analysisHTML('> <img src=x onerror=alert(1)>'), /<blockquote><p>&lt;img src=x onerror=alert\(1\)&gt;<\/p><\/blockquote>/);
 });
 
 test('invalid standalone quizzes offer recovery without saving results or recursive skipping', () => {

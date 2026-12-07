@@ -1203,13 +1203,47 @@
 
     function normalizeSettings(settings) {
       const next = { key: "settings", activeBookId: BUNDLED_BOOKS[0].id, createdAt: localDate(), ...(settings || {}) };
-      const daily = Number(next.dailyNew);
-      next.dailyNew = Number.isFinite(daily) && daily > 0 ? Math.max(1, Math.min(50, Math.floor(daily))) : 20;
-      next.unlimitedNew = next.unlimitedNew === true;
+      delete next.dailyNew;
+      delete next.unlimitedNew;
       next.key = "settings";
       if (typeof next.activeBookId !== "string" || !next.activeBookId) next.activeBookId = BUNDLED_BOOKS[0].id;
       if (typeof next.createdAt !== "string" || !next.createdAt) next.createdAt = localDate();
       return next;
+    }
+
+    function normalizeBookPlan(plan) {
+      const daily = Number(plan?.dailyNew);
+      return {
+        dailyNew: Number.isFinite(daily) && daily > 0 ? Math.max(1, Math.min(50, Math.floor(daily))) : 20,
+        unlimitedNew: plan?.unlimitedNew === true
+      };
+    }
+
+    function bookPlanKey(bookId) {
+      return `book-plan:${bookId}`;
+    }
+
+    async function getBookPlan(bookId) {
+      return normalizeBookPlan(await get("meta", bookPlanKey(bookId)));
+    }
+
+    async function loadSettings() {
+      let settings;
+      await dbRequest("meta", "readwrite", store => {
+        const request = store.get("settings");
+        request.onsuccess = () => {
+          const saved = request.result;
+          settings = normalizeSettings(saved);
+          if (!saved || (!Object.hasOwn(saved, "dailyNew") && !Object.hasOwn(saved, "unlimitedNew"))) return;
+          const key = bookPlanKey(settings.activeBookId);
+          const existing = store.get(key);
+          existing.onsuccess = () => {
+            if (!existing.result) store.put({ key, ...normalizeBookPlan(saved) });
+          };
+          store.put(settings);
+        };
+      });
+      return settings;
     }
 
     function localDate(offset = 0) {
@@ -1447,7 +1481,7 @@
             return books.delete(id);
           });
         }
-        state.settings = normalizeSettings(await get("meta", "settings"));
+        state.settings = await loadSettings();
         try {
           state.book = await loadBookById(state.settings.activeBookId);
         } catch (error) {
@@ -1600,12 +1634,12 @@
     }
 
     async function getSession() {
-      const id = `${state.book.id}:${localDate()}`;
-      let session = await get("sessions", id);
-      if (session) {
-        const book = state.book;
-        session = await upgradeSession(session);
-        const adjusted = await adjustLearningMode(session, state.settings, book);
+      const book = state.book;
+      const id = `${book.id}:${localDate()}`;
+      const [savedSession, plan] = await Promise.all([get("sessions", id), getBookPlan(book.id)]);
+      if (savedSession) {
+        const session = await upgradeSession(savedSession);
+        const adjusted = await adjustLearningMode(session, plan, book);
         if (adjusted !== session) await put("sessions", adjusted);
         return adjusted;
       }
@@ -1613,12 +1647,12 @@
       const progressByWord = new Map(allProgress.map(p => [p.wordId, p]));
       const reviewPlan = recentReviewPlan(allProgress);
       const reviewIds = reviewPlan.reviewIds;
-      const pendingWords = pendingNewWords(state.book, progressByWord);
-      const unlimitedNew = state.settings.unlimitedNew;
-      const newIds = (unlimitedNew ? pendingWords : pendingWords.slice(0, state.settings.dailyNew)).map(word => word.id);
+      const pendingWords = pendingNewWords(book, progressByWord);
+      const { dailyNew, unlimitedNew } = plan;
+      const newIds = (unlimitedNew ? pendingWords : pendingWords.slice(0, dailyNew)).map(word => word.id);
       const freshIds = newIds.filter(wordId => !progressByWord.get(wordId)?.learnedDate);
-      session = {
-        id, bookId: state.book.id, date: localDate(), reviewSourceDate: reviewPlan.sourceDate, reviewIds, newIds,
+      const session = {
+        id, bookId: book.id, date: localDate(), reviewSourceDate: reviewPlan.sourceDate, reviewIds, newIds,
         unlimitedNew, stage: reviewIds.length ? "review" : newIds.length || unlimitedNew ? "learn" : "complete",
         plannedNewIds: [...newIds], plannedReviewIds: [...reviewIds], removedIds: [],
         reviewIndex: 0, reviewDone: [], reviewKnown: 0,
@@ -3245,8 +3279,9 @@
 
     async function renderPlan() {
       const book = state.book;
-      const progress = (await getAll("progress")).filter(p => p.bookId === book.id);
+      const [allProgress, { dailyNew, unlimitedNew }] = await Promise.all([getAll("progress"), getBookPlan(book.id)]);
       if (state.tab !== "plan" || state.book !== book) return;
+      const progress = allProgress.filter(p => p.bookId === book.id);
       const progressByWord = new Map(progress.map(p => [p.wordId, p]));
       const skipped = progress.filter(p => p.skippedAt).length;
       const target = Math.max(0, state.book.words.length - skipped);
@@ -3255,7 +3290,6 @@
         const item = progressByWord.get(word.id);
         return !item?.skippedAt && (!item?.learnedDate || item.relearnQueuedAt);
       }).length;
-      const { dailyNew, unlimitedNew } = state.settings;
       const days = Math.ceil(remaining / dailyNew);
       const finish = new Date(); finish.setDate(finish.getDate() + days);
       const pct = target ? Math.round(learned / target * 100) : 100;
@@ -3263,7 +3297,7 @@
         <div class="section-head"><div><p class="eyebrow">PLAN</p><h1>学习计划</h1></div></div>
         <div class="card plan-card">
           <div class="plan-row">
-            <div><h3>每天学习新词</h3><p>${unlimitedNew ? "点「到此为止」结束当天的新词学习" : "固定词数从下一次生成当日任务起生效"}</p></div>
+            <div><h3>每天学习新词</h3><p>${unlimitedNew ? "点「到此为止」结束当天的新词学习" : "当前词书的固定词数从下一次生成当日任务起生效"}</p></div>
             ${unlimitedNew ? "" : `<div class="stepper"><button type="button" id="minusDaily" aria-label="减少每日词数">−</button><b>${dailyNew}</b><button type="button" id="plusDaily" aria-label="增加每日词数">+</button></div>`}
           </div>
           <label class="unlimited-option"><input type="checkbox" id="unlimitedNew" ${unlimitedNew ? "checked" : ""}>不固定数量</label>
@@ -3274,24 +3308,18 @@
           <div class="plan-row"><div><h3>导出学习数据</h3><p>备份当前词书的进度与历史</p></div><button class="ghost small-button" type="button" id="exportProgress">导出</button></div></div>
         <div class="card plan-card"><div class="plan-row"><div><h3>重置当前词书</h3><p>删除该词书的学习进度、测验成绩和每日记录</p></div><button class="danger small-button" type="button" id="resetProgress">重置</button></div></div>
       </section>`);
-      $("#minusDaily")?.addEventListener("click", () => changeDaily(-1));
-      $("#plusDaily")?.addEventListener("click", () => changeDaily(1));
-      $("#unlimitedNew").addEventListener("change", event => setUnlimitedNew(event.currentTarget));
+      $("#minusDaily")?.addEventListener("click", () => updateBookPlan({ delta: -1 }));
+      $("#plusDaily")?.addEventListener("click", () => updateBookPlan({ delta: 1 }));
+      $("#unlimitedNew").addEventListener("change", event => updateBookPlan({ unlimitedNew: event.currentTarget.checked }));
       $("#manageBooks").addEventListener("click", openBooks);
       $("#exportProgress").addEventListener("click", exportProgress);
       $("#resetProgress").addEventListener("click", resetProgress);
     }
 
-    async function changeDaily(delta) {
-      state.settings.dailyNew = Math.max(1, Math.min(50, state.settings.dailyNew + delta));
-      await put("meta", state.settings);
-      renderPlan();
-    }
-
-    async function adjustLearningMode(current, settings, book) {
-      if (!["review", "learn"].includes(current.stage) || current.unlimitedNew === settings.unlimitedNew) return current;
+    async function adjustLearningMode(current, plan, book) {
+      if (!["review", "learn"].includes(current.stage) || current.unlimitedNew === plan.unlimitedNew) return current;
       const session = structuredClone(current);
-      session.unlimitedNew = settings.unlimitedNew;
+      session.unlimitedNew = plan.unlimitedNew;
       if (session.unlimitedNew) {
         const progress = (await getAll("progress")).filter(item => item.bookId === book.id);
         const progressByWord = new Map(progress.map(item => [item.wordId, item]));
@@ -3304,7 +3332,7 @@
       } else {
         const learned = new Set(session.learnDone);
         const removed = new Set(session.removedIds);
-        const remaining = Math.max(0, settings.dailyNew - learned.size);
+        const remaining = Math.max(0, plan.dailyNew - learned.size);
         const upcoming = session.newIds.filter(id => !learned.has(id) && !removed.has(id));
         const keep = new Set([...learned, ...upcoming.slice(0, remaining)]);
         for (const key of ["newIds", "plannedNewIds", "freshIds"]) session[key] = session[key].filter(id => keep.has(id));
@@ -3314,35 +3342,40 @@
       return session;
     }
 
-    async function setUnlimitedNew(control) {
-      if (setUnlimitedNew.pending || state.studyActionPending) {
-        control.checked = state.settings.unlimitedNew;
+    async function updateBookPlan({ delta, unlimitedNew }) {
+      if (updateBookPlan.pending || state.studyActionPending) {
+        if (state.tab === "plan") await renderPlan();
         return;
       }
       const book = state.book;
       const current = state.session;
-      const settings = { ...state.settings, unlimitedNew: control.checked };
-      setUnlimitedNew.pending = true;
-      control.disabled = true;
-      $$(".stepper button", main).forEach(button => { button.disabled = true; });
+      updateBookPlan.pending = true;
+      $$("#unlimitedNew, .stepper button", main).forEach(control => { control.disabled = true; });
       try {
-        const session = await adjustLearningMode(current, settings, book);
+        const previous = await getBookPlan(book.id);
+        const plan = {
+          dailyNew: Math.max(1, Math.min(50, previous.dailyNew + (delta ?? 0))),
+          unlimitedNew: unlimitedNew ?? previous.unlimitedNew
+        };
+        const session = await adjustLearningMode(current, plan, book);
         if (state.book !== book || state.session !== current) return;
+        const record = { key: bookPlanKey(book.id), ...plan };
         if (session !== current) {
           await dbRequest(["meta", "sessions"], "readwrite", (meta, tx) => {
             tx.objectStore("sessions").put(session);
-            return meta.put(settings);
+            return meta.put(record);
           });
-          if (state.session === current) state.session = session;
+          if (state.session === current) {
+            state.session = session;
+            if (state.tab === "today") render();
+          }
         } else {
-          await put("meta", settings);
+          await put("meta", record);
         }
-        state.settings.unlimitedNew = settings.unlimitedNew;
-        if (session !== current && state.tab === "today" && state.session === session) render();
       } catch (error) {
         toast(storageErrorMessage(error));
       } finally {
-        setUnlimitedNew.pending = false;
+        updateBookPlan.pending = false;
         if (state.tab === "plan") await renderPlan();
       }
     }
@@ -3480,11 +3513,13 @@
     }
 
     async function exportProgress() {
-      const progress = (await getAll("progress")).filter(p => p.bookId === state.book.id);
-      const sessions = (await getAll("sessions")).filter(s => s.bookId === state.book.id);
-      const activity = (await getAll("activity")).filter(a => a.bookId === state.book.id);
-      const quizResults = (await getAll("quizResults")).filter(result => result.bookId === state.book.id);
-      downloadFile(`${state.book.id}-progress.json`, JSON.stringify({ exportedAt: new Date().toISOString(), book: { id: state.book.id, name: state.book.name }, settings: { dailyNew: state.settings.dailyNew, unlimitedNew: state.settings.unlimitedNew }, progress, sessions, activity, quizResults }, null, 2));
+      const { id, name } = state.book;
+      const settings = await getBookPlan(id);
+      const progress = (await getAll("progress")).filter(p => p.bookId === id);
+      const sessions = (await getAll("sessions")).filter(s => s.bookId === id);
+      const activity = (await getAll("activity")).filter(a => a.bookId === id);
+      const quizResults = (await getAll("quizResults")).filter(result => result.bookId === id);
+      downloadFile(`${id}-progress.json`, JSON.stringify({ exportedAt: new Date().toISOString(), book: { id, name }, settings, progress, sessions, activity, quizResults }, null, 2));
       toast("学习数据已导出");
     }
 

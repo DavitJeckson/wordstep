@@ -15,7 +15,7 @@ const names = ['state', 'BUNDLED_BOOKS', 'normalizeSettings', 'normalizeWords', 
   'analysisHTML', 'wordDetailHTML', 'reviewDetailHTML',
   'searchAllBooks', 'performLookup', 'openLookupFromContext', 'closeLookup', 'navigateToTab', 'switchBook',
   'bindStaticEvents', 'playAudio', 'playTTS', 'renderFlow', 'saveBookWithLookupIndex', 'rateWord', 'markWordVeryFamiliar',
-  'wordFlashPools', 'pickFlashWord', 'bindWordFlash', 'phoneticWithAudioHTML', 'getBookCatalog', 'getSession'];
+  'wordFlashPools', 'pickFlashWord', 'bindWordFlash', 'phoneticWithAudioHTML', 'getBookCatalog', 'getSession', 'normalizeBookPlan', 'getBookPlan', 'loadSettings'];
 
 function element() {
   const children = new Map();
@@ -119,12 +119,67 @@ function app() {
   };
 }
 
-test('settings migrate missing and invalid values to bounded integer quotas', () => {
+test('book plans normalize missing and invalid values to bounded integer quotas', () => {
   const a = app();
-  for (const value of [undefined, null, '', 'bad', NaN, Infinity, -2, 0]) assert.equal(a.normalizeSettings({ dailyNew: value }).dailyNew, 20);
-  assert.equal(a.normalizeSettings({ dailyNew: '12.9' }).dailyNew, 12);
-  assert.equal(a.normalizeSettings({ dailyNew: 800 }).dailyNew, 50);
-  assert.equal(a.normalizeSettings({ dailyNew: 0.5 }).dailyNew, 1);
+  for (const value of [undefined, null, '', 'bad', NaN, Infinity, -2, 0]) assert.equal(a.normalizeBookPlan({ dailyNew: value }).dailyNew, 20);
+  assert.equal(a.normalizeBookPlan({ dailyNew: '12.9' }).dailyNew, 12);
+  assert.equal(a.normalizeBookPlan({ dailyNew: 800 }).dailyNew, 50);
+  assert.equal(a.normalizeBookPlan({ dailyNew: 0.5 }).dailyNew, 1);
+});
+
+test('legacy plan migrates once to the active wordbook and other books use the fixed default', async () => {
+  const a = app();
+  a.tables.meta.set('settings', { key: 'settings', activeBookId: 'test', dailyNew: '7.9', unlimitedNew: true });
+  a.failNext();
+  await assert.rejects(a.loadSettings());
+  assert.equal(a.tables.meta.get('settings').dailyNew, '7.9');
+  assert.equal(a.tables.meta.has('book-plan:test'), false);
+  const settings = await a.loadSettings();
+  assert.equal(settings.activeBookId, 'test');
+  assert.equal(Object.hasOwn(settings, 'dailyNew'), false);
+  assert.equal(Object.hasOwn(a.tables.meta.get('settings'), 'unlimitedNew'), false);
+  const migrated = await a.getBookPlan('test');
+  assert.equal(migrated.dailyNew, 7);
+  assert.equal(migrated.unlimitedNew, true);
+  const fallback = await a.getBookPlan('another');
+  assert.equal(fallback.dailyNew, 20);
+  assert.equal(fallback.unlimitedNew, false);
+  a.tables.meta.set('settings', { key: 'settings', activeBookId: 'test', dailyNew: 35 });
+  await a.loadSettings();
+  assert.equal((await a.getBookPlan('test')).dailyNew, 7);
+});
+
+test('wordbook plan changes are isolated and daily sessions use the matching quota and mode', async () => {
+  const a = app();
+  const first = a.state.book;
+  const words = a.normalizeWords(Array.from({ length: 22 }, (_, i) => ({ word: 'word-' + i })));
+  const second = { ...first, id: 'second', name: '另一词书', words };
+  a.tables.meta.set('book-plan:test', { key: 'book-plan:test', dailyNew: 1 });
+  a.state.session = await a.getSession();
+  assert.deepEqual(Array.from(a.state.session.newIds), ['a']);
+  await a.navigateToTab('plan');
+  await a.document.querySelector('#minusDaily').listeners.click();
+  assert.equal((await a.getBookPlan('test')).dailyNew, 1);
+  const toggle = a.document.querySelector('#unlimitedNew');
+  toggle.checked = true;
+  await toggle.listeners.change({ currentTarget: toggle });
+  assert.deepEqual(Array.from(a.state.session.newIds), ['a', 'b']);
+
+  a.state.book = second;
+  a.state.session = await a.getSession();
+  await a.navigateToTab('plan');
+  assert.match(a.document.querySelector('#studyView').innerHTML, /<b>20<\/b>/);
+  await a.document.querySelector('#plusDaily').listeners.click();
+  assert.equal((await a.getBookPlan('second')).dailyNew, 21);
+  assert.equal(a.state.session.unlimitedNew, false);
+  assert.equal(a.state.session.newIds.length, 20);
+  a.tables.sessions.delete(a.state.session.id);
+  assert.equal((await a.getSession()).newIds.length, 21);
+
+  a.state.book = first;
+  a.state.session = await a.getSession();
+  assert.equal((await a.getBookPlan('test')).dailyNew, 1);
+  assert.equal(a.state.session.unlimitedNew, true);
 });
 
 test('normalization repairs null children, preserves supplied IDs and avoids all collisions', () => {
@@ -778,14 +833,14 @@ test('finishing new words enters both quiz rounds with only that day’s complet
 
 test('unlimited learning expands the active queue and waits for explicit completion after exhaustion', async () => {
   const a = app();
-  a.state.settings.dailyNew = 1;
+  a.tables.meta.set('book-plan:test', { key: 'book-plan:test', dailyNew: 1 });
   a.state.session = await a.getSession();
   assert.deepEqual(Array.from(a.state.session.newIds), ['a']);
   await a.navigateToTab('plan');
   const checkbox = a.document.querySelector('#unlimitedNew');
   checkbox.checked = true;
   await checkbox.listeners.change({ currentTarget: checkbox });
-  assert.equal(a.tables.meta.get('settings').unlimitedNew, true);
+  assert.equal((await a.getBookPlan('test')).unlimitedNew, true);
   assert.deepEqual(Array.from(a.state.session.newIds), ['a', 'b']);
   a.state.session = await a.getSession();
   await a.navigateToTab('today');

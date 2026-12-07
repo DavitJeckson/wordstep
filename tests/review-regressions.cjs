@@ -15,7 +15,7 @@ const names = ['state', 'BUNDLED_BOOKS', 'normalizeSettings', 'normalizeWords', 
   'analysisHTML', 'wordDetailHTML', 'reviewDetailHTML',
   'searchAllBooks', 'performLookup', 'openLookupFromContext', 'closeLookup', 'navigateToTab', 'switchBook',
   'bindStaticEvents', 'playAudio', 'playTTS', 'renderFlow', 'saveBookWithLookupIndex', 'rateWord', 'markWordVeryFamiliar',
-  'wordFlashPools', 'pickFlashWord', 'bindWordFlash', 'phoneticWithAudioHTML', 'getBookCatalog'];
+  'wordFlashPools', 'pickFlashWord', 'bindWordFlash', 'phoneticWithAudioHTML', 'getBookCatalog', 'getSession'];
 
 function element() {
   const children = new Map();
@@ -749,6 +749,78 @@ test('stale recorded audio failures cannot interrupt a newer sentence reading', 
   assert.equal(spoken.length, 1);
   assert.equal(a.state.ttsPlayback.utterance.text, 'A sentence');
   assert.equal(sentenceButton.attributes['aria-pressed'], 'true');
+});
+
+test('finishing new words enters both quiz rounds with only that day’s completed, non-exempt words', async () => {
+  const a = app();
+  a.state.book.words = a.normalizeWords([
+    { id: 'a', word: 'alpha', meaning: '甲' }, { id: 'f', word: 'familiar', meaning: '熟悉' },
+    { id: 'b', word: 'beta', meaning: '乙' }
+  ]);
+  a.state.session = await a.getSession();
+  a.state.flowOpen = true;
+  a.renderFlow();
+  const studyView = a.document.querySelector('#studyView');
+  assert.match(studyView.innerHTML, /今日学习 <span class="sub">1 \/ 3<\/span><\/h2><button[^>]*id="finishLearning">到此为止/);
+  await a.rateWord(true);
+  await a.markWordVeryFamiliar();
+  assert.match(studyView.innerHTML, />beta<\/h1>/);
+  await a.document.querySelector('#finishLearning').listeners.click();
+  assert.equal(a.state.session.stage, 'quiz');
+  assert.deepEqual(Array.from(a.state.session.quizQueue), ['a']);
+  assert.equal(a.tables.progress.has('test:b'), false);
+  assert.deepEqual(Array.from((await a.getSession()).newIds), ['a']);
+  await a.answerQuiz('甲');
+  await a.document.querySelector('#nextQuestion').listeners.click();
+  assert.equal(a.state.session.quizMode, 'spelling');
+  assert.deepEqual(Array.from(a.state.session.quizQueue), ['a']);
+});
+
+test('unlimited learning expands the active queue and waits for explicit completion after exhaustion', async () => {
+  const a = app();
+  a.state.settings.dailyNew = 1;
+  a.state.session = await a.getSession();
+  assert.deepEqual(Array.from(a.state.session.newIds), ['a']);
+  await a.navigateToTab('plan');
+  const checkbox = a.document.querySelector('#unlimitedNew');
+  checkbox.checked = true;
+  await checkbox.listeners.change({ currentTarget: checkbox });
+  assert.equal(a.tables.meta.get('settings').unlimitedNew, true);
+  assert.deepEqual(Array.from(a.state.session.newIds), ['a', 'b']);
+  a.state.session = await a.getSession();
+  await a.navigateToTab('today');
+  a.document.querySelector('#startFlow').listeners.click();
+  await a.rateWord(true);
+  assert.equal(a.state.session.stage, 'learn');
+  await a.rateWord(true);
+  assert.equal(a.state.session.stage, 'learn');
+  const studyView = a.document.querySelector('#studyView');
+  assert.match(studyView.innerHTML, /没有更多可学的新词/);
+  await a.document.querySelector('#finishLearning').listeners.click();
+  assert.equal(a.state.session.stage, 'quiz');
+  assert.deepEqual(Array.from(a.state.session.quizQueue), ['a', 'b']);
+  assert.equal((await a.getSession()).stage, 'quiz');
+});
+
+test('finishing before learning any word can be retried after a failed completion write', async () => {
+  const a = app();
+  a.state.session = await a.getSession();
+  a.state.flowOpen = true;
+  a.renderFlow();
+  const original = a.state.session;
+  const finish = a.document.querySelector('#finishLearning');
+  const warn = a.context.console;
+  a.context.console = { ...warn, error() {} };
+  a.failNext();
+  await finish.listeners.click();
+  assert.equal(a.state.session, original);
+  assert.equal(a.state.session.stage, 'learn');
+  assert.equal(a.tables.activity.size, 0);
+  await finish.listeners.click();
+  assert.equal((await a.getSession()).stage, 'complete');
+  assert.equal(a.state.session.quizQueue.length, 0);
+  assert.equal(a.tables.progress.size, 0);
+  assert.equal(a.tables.activity.get(original.id).completed, true);
 });
 
 test('word flash partitions progress and reweights only the available local word pools', async () => {

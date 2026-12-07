@@ -165,6 +165,10 @@
     .today-number strong { color: var(--accent); font-size: 34px; line-height: 1; letter-spacing: -.04em; }
     .today-number span { color: var(--muted); font-size: 16px; font-weight: 650; }
     .completion { color: var(--muted); font-size: 13px; font-weight: 650; }
+    .learn-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+    .learn-heading h2 { margin: 0; }
+    .finish-learning { min-height: 36px; padding: 0 3px; border: 0; background: transparent; color: var(--accent); font-size: 13px; font-weight: 750; cursor: pointer; }
+    .finish-learning:hover { text-decoration: underline; }
 
     .progress-track {
       height: 4px;
@@ -884,6 +888,8 @@
     .stepper { display: grid; grid-template-columns: 40px 46px 40px; align-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; }
     .stepper button { height: 40px; border: 0; background: var(--surface-2); color: var(--accent); font-size: 20px; cursor: pointer; }
     .stepper b { text-align: center; }
+    .unlimited-option { display: flex; align-items: center; gap: 8px; width: fit-content; min-height: 40px; margin-top: 6px; font-size: 13px; cursor: pointer; }
+    .unlimited-option input { accent-color: var(--accent); }
     .plan-meter { margin-top: 16px; }
     .plan-meter .progress-track { margin: 8px 0 0; }
     .small-button { min-height: 42px; padding: 0 13px; border-radius: 11px; font-size: 13px; }
@@ -1143,10 +1149,11 @@
       { order: 5, id: "toefl_4000", name: "TOEFL 4000", description: "面向中高级英语学习者和准备出国留学的学生；已剔除初中、高中、CET4及CET6词书中已有的词汇，实际收录3983词。", wordCount: 3983, version: "2026.11.27.1", url: "./toefl_4000.json" },
       { order: 6, id: "gre_2000", name: "GRE 2000", description: "GRE进阶词汇；已剔除初中、高中、CET4、CET6及TOEFL词书中已有的词汇，实际收录1902词。", wordCount: 1902, version: "2026.11.27.1", url: "./gre_2000.json" },
       { order: 7, id: "advanced_reading", name: "高级英语阅读", description: "高级英语阅读相关的单词；来自高频词汇15000词；已剔除初中、高中、CET、TOEFL、GRE的词汇。", wordCount: 6551, version: "2026.11.30.1", url: "./advanced_reading.json" },
-      { order: 8, id: "kaoyan_2", name: "考研英语二", description: "按主题模块排列的考研英语二进阶高频词汇，覆盖宏观经济与市场现象、企业管理与债务、数据分析与研究方法三大主题。", wordCount: 484, version: "2026.09.23.1", url: "./kaoyan_2.json" },
-      { order: 9, id: "n2607", name: "N2607", description: "AI、技术、商业与通识阅读词汇，含短语、词源与多义例句", wordCount: 748, version: "2026.11.27.1", url: "./n2607.json" },
-      { order: 10, id: "n2608", name: "N2608", description: "AI、技术、商业与通识阅读进阶词汇，含短语和例句", wordCount: 1361, version: "2026.11.27.1", url: "./n2608.json" },
-      { order: 11, id: "plant1000", name: "Plant 1000", description: "植物主题词汇，涵盖花卉、树木、蔬果与药用植物，含分类、形态、分布、典故、特性及例句", wordCount: 1000, version: "2026.11.27.1", url: "./plant1000.json" }
+      { order: 8, id: "phrase_4040", name: "英语核心短语 4040", description: "面向中高级英语学习者的常用短语与固定搭配词书，涵盖动词短语、介词短语、名词短语与习语表达（4040 条）。", wordCount: 4040, version: "2026.12.07.1", url: "./phrase_4040.json" },
+      { order: 9, id: "kaoyan_2", name: "考研英语二", description: "按主题模块排列的考研英语二进阶高频词汇，覆盖宏观经济与市场现象、企业管理与债务、数据分析与研究方法三大主题。", wordCount: 484, version: "2026.09.23.1", url: "./kaoyan_2.json" },
+      { order: 10, id: "n2607", name: "N2607", description: "AI、技术、商业与通识阅读词汇，含短语、词源与多义例句", wordCount: 748, version: "2026.11.27.1", url: "./n2607.json" },
+      { order: 11, id: "n2608", name: "N2608", description: "AI、技术、商业与通识阅读进阶词汇，含短语和例句", wordCount: 1361, version: "2026.11.27.1", url: "./n2608.json" },
+      { order: 12, id: "plant1000", name: "Plant 1000", description: "植物主题词汇，涵盖花卉、树木、蔬果与药用植物，含分类、形态、分布、典故、特性及例句", wordCount: 1000, version: "2026.11.27.1", url: "./plant1000.json" }
     ];
 
     function openDB() {
@@ -1198,6 +1205,7 @@
       const next = { key: "settings", activeBookId: BUNDLED_BOOKS[0].id, createdAt: localDate(), ...(settings || {}) };
       const daily = Number(next.dailyNew);
       next.dailyNew = Number.isFinite(daily) && daily > 0 ? Math.max(1, Math.min(50, Math.floor(daily))) : 20;
+      next.unlimitedNew = next.unlimitedNew === true;
       next.key = "settings";
       if (typeof next.activeBookId !== "string" || !next.activeBookId) next.activeBookId = BUNDLED_BOOKS[0].id;
       if (typeof next.createdAt !== "string" || !next.createdAt) next.createdAt = localDate();
@@ -1532,6 +1540,7 @@
       for (const key of ["reviewIndex", "learnIndex", "quizIndex", "reviewKnown", "quizCorrect", "quizWrong", "spellingCorrect", "spellingWrong"]) {
         s[key] = Number.isFinite(s[key]) ? Math.max(0, Math.floor(s[key])) : 0;
       }
+      s.unlimitedNew = s.unlimitedNew === true;
       s.completed = s.completed === true || s.stage === "complete";
       if (s.completed) s.stage = "complete";
       else if (!["review", "learn", "quiz"].includes(s.stage)) s.stage = s.reviewIds.length > s.reviewIndex ? "review" : "learn";
@@ -1576,15 +1585,8 @@
       return session;
     }
 
-    async function getSession() {
-      const id = `${state.book.id}:${localDate()}`;
-      let session = await get("sessions", id);
-      if (session) return upgradeSession(session);
-      const allProgress = (await getAll("progress")).filter(p => p.bookId === state.book.id);
-      const progressByWord = new Map(allProgress.map(p => [p.wordId, p]));
-      const reviewPlan = recentReviewPlan(allProgress);
-      const reviewIds = reviewPlan.reviewIds;
-      const pendingWords = state.book.words.filter(word => {
+    function pendingNewWords(book, progressByWord) {
+      const pendingWords = book.words.filter(word => {
         const progress = progressByWord.get(word.id);
         return !progress?.skippedAt && (!progress?.learnedDate || progress.relearnQueuedAt);
       });
@@ -1594,16 +1596,35 @@
         if (Boolean(aQueued) !== Boolean(bQueued)) return aQueued ? 1 : -1;
         return aQueued && bQueued ? aQueued - bQueued : 0;
       });
-      const newIds = pendingWords.slice(0, state.settings.dailyNew).map(w => w.id);
+      return pendingWords;
+    }
+
+    async function getSession() {
+      const id = `${state.book.id}:${localDate()}`;
+      let session = await get("sessions", id);
+      if (session) {
+        const book = state.book;
+        session = await upgradeSession(session);
+        const adjusted = await adjustLearningMode(session, state.settings, book);
+        if (adjusted !== session) await put("sessions", adjusted);
+        return adjusted;
+      }
+      const allProgress = (await getAll("progress")).filter(p => p.bookId === state.book.id);
+      const progressByWord = new Map(allProgress.map(p => [p.wordId, p]));
+      const reviewPlan = recentReviewPlan(allProgress);
+      const reviewIds = reviewPlan.reviewIds;
+      const pendingWords = pendingNewWords(state.book, progressByWord);
+      const unlimitedNew = state.settings.unlimitedNew;
+      const newIds = (unlimitedNew ? pendingWords : pendingWords.slice(0, state.settings.dailyNew)).map(word => word.id);
       const freshIds = newIds.filter(wordId => !progressByWord.get(wordId)?.learnedDate);
       session = {
         id, bookId: state.book.id, date: localDate(), reviewSourceDate: reviewPlan.sourceDate, reviewIds, newIds,
-        stage: reviewIds.length ? "review" : newIds.length ? "learn" : "complete",
+        unlimitedNew, stage: reviewIds.length ? "review" : newIds.length || unlimitedNew ? "learn" : "complete",
         plannedNewIds: [...newIds], plannedReviewIds: [...reviewIds], removedIds: [],
         reviewIndex: 0, reviewDone: [], reviewKnown: 0,
         learnQueue: [...newIds], learnIndex: 0, learnDone: [], freshIds, familiarIds: [], repeats: {},
         quizVersion: 2, quizMode: "choice", quizQueue: [], quizIndex: 0, quizCorrect: 0, quizWrong: 0, quizAnswers: [], quizOptions: {}, quizRetries: {}, spellingRetries: {}, spellingCorrect: 0, spellingWrong: 0,
-        completed: !reviewIds.length && !newIds.length, createdAt: Date.now()
+        completed: !reviewIds.length && !newIds.length && !unlimitedNew, createdAt: Date.now()
       };
       await put("sessions", session);
       if (session.completed) await saveActivity(session);
@@ -1636,8 +1657,9 @@
         if (learned.has(id) || familiar.has(id)) done++;
         for (const type of rounds) if (familiar.has(id) || answers.has(`${type}:${id}`)) done++;
       }
-      const percent = s.completed ? 100 : total ? Math.min(99, Math.round(done / total * 100)) : 0;
-      return { review: s.reviewIds.length, learn: [...plannedNew].filter(id => !removed.has(id)).length,
+      const unlimited = s.unlimitedNew && (s.stage === "learn" || s.stage === "review");
+      const percent = s.completed ? 100 : total && !unlimited ? Math.min(99, Math.round(done / total * 100)) : 0;
+      return { unlimited, learned: learned.size, review: s.reviewIds.length, learn: [...plannedNew].filter(id => !removed.has(id)).length,
         quiz: s.newIds.length * rounds.length, total, done: Math.min(total, done), percent,
         exempt: [...plannedNew].filter(id => familiar.has(id) || removed.has(id)).length };
     }
@@ -1661,8 +1683,8 @@
       const c = sessionCounts();
       const stages = [
         { id: "review", label: reviewStageLabel(), count: c.review },
-        { id: "learn", label: "今日学习", count: c.learn },
-        { id: "quiz", label: "今日测验", count: c.quiz }
+        { id: "learn", label: c.unlimited ? "今日已学" : "今日学习", count: c.unlimited ? c.learned : c.learn },
+        { id: "quiz", label: "今日测验", count: c.unlimited ? "—" : c.quiz }
       ];
       const order = { review: 0, learn: 1, quiz: 2, complete: 3 };
       return `${c.exempt ? `<p class="sub">计划进度含 ${c.exempt} 个免测或已移除的词；错题加练另计。</p>` : ""}<div class="stage-rail">${stages.map((x, i) => `<div class="stage-item ${s.stage === x.id ? "active" : ""} ${order[s.stage] > i ? "done" : ""}"><small>${x.label}</small><b>${x.count}</b></div>`).join("")}</div>`;
@@ -1699,8 +1721,8 @@
       const action = c.done ? "继续今日任务" : "开始今日任务";
       setStudyView(`<section class="screen">
         ${lookupFormHTML()}
-        <div class="today-head"><div><h1>今日学习</h1><p class="sub">${dateLabel(localDate())}</p></div><div class="today-number"><strong>${c.done}</strong><span>/ ${c.total}</span></div></div>
-        <div class="progress-track" aria-label="今日进度"><div class="progress-fill" style="width:${c.percent}%"></div></div>
+        <div class="today-head"><div><h1>今日学习</h1><p class="sub">${dateLabel(localDate())}</p></div>${c.unlimited ? "" : `<div class="today-number"><strong>${c.done}</strong><span>/ ${c.total}</span></div>`}</div>
+        ${c.unlimited ? "" : `<div class="progress-track" aria-label="今日进度"><div class="progress-fill" style="width:${c.percent}%"></div></div>`}
         ${railHTML()}
         <button class="primary block start-button" type="button" id="startFlow">${action} · ${stageLabel(state.session.stage)}</button>
         ${wordFlashHTML()}
@@ -1870,30 +1892,47 @@
     async function runLearnAction(action) {
       if (state.studyActionPending) return;
       state.studyActionPending = true;
-      $$(".learn-actions button").forEach(button => { button.disabled = true; });
+      $$(".learn-actions button, #finishLearning").forEach(button => { button.disabled = true; });
       try {
         await action();
       } catch (error) {
         console.error("学习操作失败", error);
         toast(storageErrorMessage(error));
-        if (state.session.stage === "learn") renderFlow();
+        if (state.tab === "today" && state.flowOpen && state.session.stage === "learn") renderFlow();
       } finally {
         state.studyActionPending = false;
       }
     }
 
+    const finishLearningButton = '<button class="finish-learning" type="button" id="finishLearning">到此为止</button>';
+
+    function renderExhaustedLearning() {
+      setStudyView(`<section class="screen">
+        <div class="today-head"><div><p class="eyebrow">LEARN</p><div class="learn-heading"><h2>今日学习</h2>${finishLearningButton}</div></div></div>
+        <p class="sub">这本词书当前没有更多可学的新词。</p>
+      </section>`);
+      $("#finishLearning").addEventListener("click", () => runLearnAction(finishLearning));
+    }
+
     function renderFlow() {
       if (state.session.stage === "quiz") return renderQuiz();
       const word = currentWord();
-      if (!word) { advanceStage(); return; }
+      if (!word) {
+        if (state.session.stage === "learn" && state.session.unlimitedNew) return renderExhaustedLearning();
+        advanceStage();
+        return;
+      }
       const isReview = state.session.stage === "review";
       const current = isReview ? state.session.reviewIndex + 1 : state.session.learnIndex + 1;
       const total = isReview ? state.session.reviewIds.length : state.session.learnQueue.length;
       const c = sessionCounts();
       const showDetail = !isReview || state.revealed;
       setStudyView(`<section class="screen">
-        <div class="today-head"><div><p class="eyebrow">${isReview ? "REVIEW" : "LEARN"}</p><h2>${stageLabel(state.session.stage)} <span class="sub">${current} / ${total}</span></h2></div><div class="completion">今日 ${c.percent}%</div></div>
-        <div class="progress-track"><div class="progress-fill" style="width:${c.percent}%"></div></div>
+        <div class="today-head">
+          <div><p class="eyebrow">${isReview ? "REVIEW" : "LEARN"}</p><div class="learn-heading"><h2>${stageLabel(state.session.stage)} <span class="sub">${current}${isReview || !c.unlimited ? ` / ${total}` : ""}</span></h2>${isReview ? "" : finishLearningButton}</div></div>
+          ${c.unlimited ? "" : `<div class="completion">今日 ${c.percent}%</div>`}
+        </div>
+        ${c.unlimited ? "" : `<div class="progress-track"><div class="progress-fill" style="width:${c.percent}%"></div></div>`}
         ${railHTML()}
         <article class="card study-card">
           <div class="study-top"><h1 class="word">${esc(word.word)}</h1><div class="pronunciation-row">${phoneticWithAudioHTML(word)}${hasRecordedAudio(word) ? `<button class="audio-control audio-btn" type="button" id="audioButton" aria-label="播放 ${esc(word.word)} 的录制发音" aria-pressed="false">${audioIconHTML()}</button>` : ""}</div></div>
@@ -1911,6 +1950,7 @@
         $("#againButton").addEventListener("click", () => rateWord(false));
         $("#knowButton").addEventListener("click", () => rateWord(true));
       } else {
+        $("#finishLearning").addEventListener("click", () => runLearnAction(finishLearning));
         $("#reviewAgainButton").addEventListener("click", () => runLearnAction(() => rateWord(false)));
         $("#familiarButton").addEventListener("click", () => runLearnAction(markWordVeryFamiliar));
         $("#previousWordButton").addEventListener("click", () => runLearnAction(goToPreviousLearnWord));
@@ -2522,18 +2562,36 @@
       await advanceStage();
     }
 
-    async function advanceStage() {
+    function startDailyQuiz(session) {
+      session.quizMode = "choice";
+      session.quizQueue = [...session.newIds];
+      session.quizIndex = 0;
+      session.stage = session.quizQueue.length ? "quiz" : "complete";
+    }
+
+    async function finishLearning() {
       const s = state.session;
+      if (s.stage !== "learn") return;
+      const next = normalizeSession(structuredClone(s));
+      const learned = new Set(next.learnDone);
+      next.newIds = next.newIds.filter(id => learned.has(id));
+      next.plannedNewIds = next.plannedNewIds.filter(id => learned.has(id));
+      next.freshIds = next.freshIds.filter(id => learned.has(id));
+      next.learnQueue = next.learnQueue.filter(id => learned.has(id));
+      next.learnIndex = next.learnQueue.length;
+      startDailyQuiz(next);
+      cancelPendingLookup();
+      stopScreenPlayback();
+      await advanceStage(next);
+    }
+
+    async function advanceStage(s = state.session) {
+      const previousSession = state.session;
       normalizeSession(s);
       if (s.stage === "review" && s.reviewIndex >= s.reviewIds.length) {
-        s.stage = s.newIds.length ? "learn" : "complete";
+        s.stage = s.newIds.length || s.unlimitedNew ? "learn" : "complete";
       }
-      if (s.stage === "learn" && s.learnIndex >= s.learnQueue.length) {
-        s.quizMode = "choice";
-        s.quizQueue = [...s.newIds];
-        s.quizIndex = 0;
-        s.stage = s.quizQueue.length ? "quiz" : "complete";
-      }
+      if (s.stage === "learn" && !s.unlimitedNew && s.learnIndex >= s.learnQueue.length) startDailyQuiz(s);
       if (s.stage === "quiz" && s.quizIndex >= s.quizQueue.length) {
         if (s.quizVersion === 2 && s.quizMode === "choice") {
           s.quizMode = "spelling";
@@ -2547,12 +2605,16 @@
       if (s.stage === "complete") {
         s.completed = true;
         s.completedAt = Date.now();
+        await saveCompletedSession(s);
+      } else {
+        await put("sessions", s);
+      }
+      if (state.session !== previousSession) return;
+      state.session = s;
+      if (s.completed) {
         state.flowOpen = false;
-        await saveActivity(s);
         await refreshHeader();
       }
-      await put("sessions", s);
-      if (state.session !== s) return;
       state.quizAnswered = false;
       state.selectedAnswer = null;
       render();
@@ -2737,13 +2799,26 @@
       await advanceStage();
     }
 
+    async function saveCompletedSession(session) {
+      await dbRequest(["sessions", "activity"], "readwrite", (sessions, tx) => {
+        const activity = tx.objectStore("activity");
+        const existing = activity.get(`${session.bookId}:${session.date}`);
+        existing.onsuccess = () => activity.put(activityRecord(session, existing.result, true));
+        return sessions.put(session);
+      });
+    }
+
     async function saveActivity(s, completed = true) {
+      const previous = await get("activity", `${s.bookId}:${s.date}`);
+      await put("activity", activityRecord(s, previous, completed));
+    }
+
+    function activityRecord(s, previous, completed) {
       const id = `${s.bookId}:${s.date}`;
-      const previous = await get("activity", id);
       completed = completed || previous?.completed === true;
       const freshIds = new Set(s.freshIds || s.newIds || []);
       const learned = [...new Set(s.learnDone || [])].filter(wordId => freshIds.has(wordId)).length;
-      await put("activity", { id, bookId: s.bookId, date: s.date, completed: Boolean(completed), reviewed: s.reviewDone.length, learned, quizCorrect: s.quizCorrect, quizWrong: s.quizWrong, spellingCorrect: s.spellingCorrect || 0, spellingWrong: s.spellingWrong || 0, updatedAt: Date.now(), completedAt: completed ? (previous?.completedAt || s.completedAt || Date.now()) : null });
+      return { id, bookId: s.bookId, date: s.date, completed: Boolean(completed), reviewed: s.reviewDone.length, learned, quizCorrect: s.quizCorrect, quizWrong: s.quizWrong, spellingCorrect: s.spellingCorrect || 0, spellingWrong: s.spellingWrong || 0, updatedAt: Date.now(), completedAt: completed ? (previous?.completedAt || s.completedAt || Date.now()) : null };
     }
 
     function renderSummary() {
@@ -3180,21 +3255,28 @@
         const item = progressByWord.get(word.id);
         return !item?.skippedAt && (!item?.learnedDate || item.relearnQueuedAt);
       }).length;
-      const days = Math.ceil(remaining / state.settings.dailyNew);
+      const { dailyNew, unlimitedNew } = state.settings;
+      const days = Math.ceil(remaining / dailyNew);
       const finish = new Date(); finish.setDate(finish.getDate() + days);
       const pct = target ? Math.round(learned / target * 100) : 100;
       setStudyView(`<section class="screen">
         <div class="section-head"><div><p class="eyebrow">PLAN</p><h1>学习计划</h1></div></div>
-        <div class="card plan-card"><div class="plan-row"><div><h3>每天学习新词</h3><p>修改后从下一次生成当日任务起生效</p></div><div class="stepper"><button type="button" id="minusDaily" aria-label="减少每日词数">−</button><b>${state.settings.dailyNew}</b><button type="button" id="plusDaily" aria-label="增加每日词数">+</button></div></div>
-          <div class="plan-row"><div><h3>预计完成</h3><p>剩余 ${remaining} 词，约 ${days} 天${skipped ? ` · 已设为不学 ${skipped} 词` : ""}</p></div><b>${finish.toLocaleDateString("zh-CN", { month: "short", day: "numeric" })}</b></div>
+        <div class="card plan-card">
+          <div class="plan-row">
+            <div><h3>每天学习新词</h3><p>${unlimitedNew ? "点「到此为止」结束当天的新词学习" : "固定词数从下一次生成当日任务起生效"}</p></div>
+            ${unlimitedNew ? "" : `<div class="stepper"><button type="button" id="minusDaily" aria-label="减少每日词数">−</button><b>${dailyNew}</b><button type="button" id="plusDaily" aria-label="增加每日词数">+</button></div>`}
+          </div>
+          <label class="unlimited-option"><input type="checkbox" id="unlimitedNew" ${unlimitedNew ? "checked" : ""}>不固定数量</label>
+          <div class="plan-row"><div><h3>${unlimitedNew ? "剩余词数" : "预计完成"}</h3><p>剩余 ${remaining} 词${unlimitedNew ? "" : `，约 ${days} 天`}${skipped ? ` · 已设为不学 ${skipped} 词` : ""}</p></div>${unlimitedNew ? "" : `<b>${finish.toLocaleDateString("zh-CN", { month: "short", day: "numeric" })}</b>`}</div>
           <div class="plan-meter"><div class="plan-row"><span class="sub">整本进度</span><b>${pct}%</b></div><div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div></div>
         </div>
         <div class="card plan-card"><div class="plan-row"><div><h3>单词书管理</h3><p>导入、切换或查看 JSON 格式</p></div><button class="secondary small-button" type="button" id="manageBooks">管理</button></div>
           <div class="plan-row"><div><h3>导出学习数据</h3><p>备份当前词书的进度与历史</p></div><button class="ghost small-button" type="button" id="exportProgress">导出</button></div></div>
         <div class="card plan-card"><div class="plan-row"><div><h3>重置当前词书</h3><p>删除该词书的学习进度、测验成绩和每日记录</p></div><button class="danger small-button" type="button" id="resetProgress">重置</button></div></div>
       </section>`);
-      $("#minusDaily").addEventListener("click", () => changeDaily(-1));
-      $("#plusDaily").addEventListener("click", () => changeDaily(1));
+      $("#minusDaily")?.addEventListener("click", () => changeDaily(-1));
+      $("#plusDaily")?.addEventListener("click", () => changeDaily(1));
+      $("#unlimitedNew").addEventListener("change", event => setUnlimitedNew(event.currentTarget));
       $("#manageBooks").addEventListener("click", openBooks);
       $("#exportProgress").addEventListener("click", exportProgress);
       $("#resetProgress").addEventListener("click", resetProgress);
@@ -3204,6 +3286,65 @@
       state.settings.dailyNew = Math.max(1, Math.min(50, state.settings.dailyNew + delta));
       await put("meta", state.settings);
       renderPlan();
+    }
+
+    async function adjustLearningMode(current, settings, book) {
+      if (!["review", "learn"].includes(current.stage) || current.unlimitedNew === settings.unlimitedNew) return current;
+      const session = structuredClone(current);
+      session.unlimitedNew = settings.unlimitedNew;
+      if (session.unlimitedNew) {
+        const progress = (await getAll("progress")).filter(item => item.bookId === book.id);
+        const progressByWord = new Map(progress.map(item => [item.wordId, item]));
+        const planned = new Set([...session.plannedNewIds, ...session.removedIds]);
+        const extra = pendingNewWords(book, progressByWord).map(word => word.id).filter(id => !planned.has(id));
+        session.newIds.push(...extra);
+        session.plannedNewIds.push(...extra);
+        session.learnQueue.push(...extra);
+        session.freshIds.push(...extra.filter(id => !progressByWord.get(id)?.learnedDate));
+      } else {
+        const learned = new Set(session.learnDone);
+        const removed = new Set(session.removedIds);
+        const remaining = Math.max(0, settings.dailyNew - learned.size);
+        const upcoming = session.newIds.filter(id => !learned.has(id) && !removed.has(id));
+        const keep = new Set([...learned, ...upcoming.slice(0, remaining)]);
+        for (const key of ["newIds", "plannedNewIds", "freshIds"]) session[key] = session[key].filter(id => keep.has(id));
+        session.learnIndex = session.learnQueue.slice(0, session.learnIndex).filter(id => keep.has(id)).length;
+        session.learnQueue = session.learnQueue.filter(id => keep.has(id));
+      }
+      return session;
+    }
+
+    async function setUnlimitedNew(control) {
+      if (setUnlimitedNew.pending || state.studyActionPending) {
+        control.checked = state.settings.unlimitedNew;
+        return;
+      }
+      const book = state.book;
+      const current = state.session;
+      const settings = { ...state.settings, unlimitedNew: control.checked };
+      setUnlimitedNew.pending = true;
+      control.disabled = true;
+      $$(".stepper button", main).forEach(button => { button.disabled = true; });
+      try {
+        const session = await adjustLearningMode(current, settings, book);
+        if (state.book !== book || state.session !== current) return;
+        if (session !== current) {
+          await dbRequest(["meta", "sessions"], "readwrite", (meta, tx) => {
+            tx.objectStore("sessions").put(session);
+            return meta.put(settings);
+          });
+          if (state.session === current) state.session = session;
+        } else {
+          await put("meta", settings);
+        }
+        state.settings.unlimitedNew = settings.unlimitedNew;
+        if (session !== current && state.tab === "today" && state.session === session) render();
+      } catch (error) {
+        toast(storageErrorMessage(error));
+      } finally {
+        setUnlimitedNew.pending = false;
+        if (state.tab === "plan") await renderPlan();
+      }
     }
 
     async function openBooks() {
@@ -3343,7 +3484,7 @@
       const sessions = (await getAll("sessions")).filter(s => s.bookId === state.book.id);
       const activity = (await getAll("activity")).filter(a => a.bookId === state.book.id);
       const quizResults = (await getAll("quizResults")).filter(result => result.bookId === state.book.id);
-      downloadFile(`${state.book.id}-progress.json`, JSON.stringify({ exportedAt: new Date().toISOString(), book: { id: state.book.id, name: state.book.name }, settings: { dailyNew: state.settings.dailyNew }, progress, sessions, activity, quizResults }, null, 2));
+      downloadFile(`${state.book.id}-progress.json`, JSON.stringify({ exportedAt: new Date().toISOString(), book: { id: state.book.id, name: state.book.name }, settings: { dailyNew: state.settings.dailyNew, unlimitedNew: state.settings.unlimitedNew }, progress, sessions, activity, quizResults }, null, 2));
       toast("学习数据已导出");
     }
 

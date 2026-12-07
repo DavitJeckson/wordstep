@@ -434,7 +434,7 @@
       font-weight: 750;
       line-height: 1.5;
     }
-    .analysis-details summary .analysis-label { margin-bottom: 0; font-size: inherit; }
+    .analysis-details summary .analysis-label { margin-bottom: 0; color: inherit; font-size: inherit; }
     .analysis-details summary.icon-only { justify-content: flex-end; }
     .reveal-placeholder {
       display: grid;
@@ -2109,7 +2109,7 @@
       const segments = text.split(/(?=【[^】\n]+】)/).map(segment => segment.trim()).filter(Boolean);
       const hasLabels = segments.some(segment => /^【[^】\n]+】/.test(segment));
       const firstLabel = segments[0]?.match(/^【([^】\n]+)】[ \t]*([\s\S]*)$/);
-      const summary = firstLabel ? `<strong class="analysis-label">【${esc(firstLabel[1])}】</strong>` : `<span class="sr-only">展开或收起单词解析</span>`;
+      const summary = firstLabel ? `<strong class="analysis-label">${esc(firstLabel[1])}</strong>` : `<span class="sr-only">展开或收起单词解析</span>`;
       const body = !hasLabels ? analysisMarkdownHTML(text, enableLookup, excludeWord) : segments.map((segment, index) => {
         const match = segment.match(/^【([^】\n]+)】[ \t]*([\s\S]*)$/);
         const label = match && index !== 0 ? `<strong class="analysis-label">【${esc(match[1])}】</strong>` : "";

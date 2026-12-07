@@ -357,9 +357,9 @@ anticipate 常译为“预期、预料”。
 
 【动词用法】anticipate 是及物动词。` }])[0];
   for (const html of [a.wordDetailHTML(word), a.reviewDetailHTML(word)]) {
-    assert.match(html, /<details class="info-section analysis-details" open><summary><strong class="analysis-label">【AI讲解】<\/strong><\/summary><div class="detail-body"><div class="analysis">/);
-    assert.equal((html.match(/【AI讲解】/g) || []).length, 1);
-    assert.doesNotMatch(html, /详细解析/);
+    assert.match(html, /<details class="info-section analysis-details" open><summary><strong class="analysis-label">AI讲解<\/strong><\/summary><div class="detail-body"><div class="analysis">/);
+    assert.equal((html.match(/AI讲解/g) || []).length, 1);
+    assert.doesNotMatch(html, /【AI讲解】|详细解析/);
     assert.match(html, /<h3>常见句型怎么接<\/h3>/);
     assert.match(html, /<ul><li>anticipate something：预料某事<\/li><li>anticipate doing something：预期会做某事<\/li><\/ul>/);
     assert.match(html, /<h3>和 expect 的区别<\/h3>/);

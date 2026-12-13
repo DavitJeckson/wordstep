@@ -509,25 +509,103 @@
       background: linear-gradient(transparent, var(--surface) 30%);
     }
     .actions.single { grid-template-columns: 1fr; }
+    .actions.learn-actions,
+    .actions.review-actions {
+      bottom: calc(var(--actions-bottom) + 10px);
+      align-items: center;
+      gap: 5px;
+      padding: 5px;
+      border: 1px solid rgba(20, 24, 39, .08);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .95);
+      backdrop-filter: blur(18px) saturate(1.4);
+      -webkit-backdrop-filter: blur(18px) saturate(1.4);
+      box-shadow: 0 10px 26px rgba(20, 24, 39, .12), 0 2px 6px rgba(20, 24, 39, .05);
+    }
+    .actions.learn-actions {
+      grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr);
+    }
+    .actions.review-actions.single {
+      max-width: 260px;
+      margin-inline: auto;
+    }
+    .learn-actions > button,
+    .review-actions > button {
+      min-width: 0;
+      min-height: 42px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 999px;
+      white-space: nowrap;
+      font-size: clamp(12.5px, 3.6vw, 13.5px);
+    }
+    .learn-actions .learn-prev-btn {
+      width: 40px;
+      height: 42px;
+      padding: 0;
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+    .learn-actions .learn-prev-btn:hover:not(:disabled) { background: #eceef4; color: var(--ink); }
+    .learn-actions .learn-review-btn {
+      background: transparent;
+      color: var(--accent-dark);
+    }
+    .learn-actions .learn-review-btn:hover:not(:disabled) { background: var(--accent-soft); }
+    .learn-actions .familiar-button {
+      background: var(--green-soft);
+      color: #0e654e;
+    }
+    .learn-actions .familiar-button:hover:not(:disabled) { background: #d9f2e9; }
+    .learn-actions .primary,
+    .review-actions .primary {
+      gap: 2px;
+      background: linear-gradient(135deg, var(--accent), #6366f1);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, .28);
+    }
+    .learn-actions .primary:hover:not(:disabled),
+    .review-actions .primary:hover:not(:disabled) { background: linear-gradient(135deg, var(--accent-dark), var(--accent)); }
+    .review-actions .secondary {
+      background: transparent;
+      color: var(--accent-dark);
+    }
+    .review-actions .secondary:hover:not(:disabled) { background: var(--accent-soft); }
     .actions.lookup-actions {
       position: fixed;
       inset-inline: 0;
-      width: calc(min(100%, 560px) - var(--page-gutter) - var(--page-gutter));
+      bottom: calc(var(--actions-bottom) + 12px);
+      display: flex;
+      justify-content: center;
+      width: min(100%, 560px);
       margin: 0 auto;
+      padding: 0 var(--page-gutter);
+      background: transparent;
+      pointer-events: none;
     }
+    .lookup-back-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 44px;
+      padding: 0 22px;
+      border: 1px solid rgba(79, 70, 229, .18);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .96);
+      color: var(--accent-dark);
+      font-size: 14px;
+      font-weight: 750;
+      cursor: pointer;
+      backdrop-filter: blur(18px) saturate(1.4);
+      -webkit-backdrop-filter: blur(18px) saturate(1.4);
+      box-shadow: 0 10px 26px rgba(20, 24, 39, .12), 0 2px 6px rgba(79, 70, 229, .08);
+      transition: transform .12s ease, background .12s ease, border-color .12s ease;
+    }
+    .lookup-back-btn:hover { border-color: var(--accent); background: rgba(255, 255, 255, .98); }
+    .lookup-back-btn:active { transform: scale(.97); }
     #lookupView { padding-bottom: 72px; }
-    .actions.learn-actions {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px;
-    }
-    .learn-actions > button {
-      min-width: 0;
-      padding-inline: 5px;
-      white-space: nowrap;
-      font-size: clamp(12px, 3.8vw, 14px);
-    }
-    .familiar-button { border-color: #9ed8c7; background: var(--green-soft); color: #0e654e; }
-    .familiar-button:hover { border-color: var(--green); background: #d9f2e9; }
 
     .choice-question.with-scroll-space {
       min-height: calc(100vh - var(--main-bottom-padding) - var(--section-scroll-offset) - var(--nav-offset));
@@ -1982,9 +2060,9 @@
         </article>
         ${isReview
           ? (!state.revealed
-            ? `<div class="actions single"><button class="primary block" type="button" id="revealButton">显示答案</button></div>`
-            : `<div class="actions"><button class="secondary" type="button" id="againButton">还不熟</button><button class="primary" type="button" id="knowButton">认识</button></div>`)
-          : `<div class="actions learn-actions"><button class="secondary" type="button" id="reviewAgainButton" aria-label="需重温，将当前单词放到今日学习队列末尾">需重温</button><button class="secondary familiar-button" type="button" id="familiarButton" aria-label="很熟悉，标记已学并从今日学习和测验中移除">很熟悉</button><button class="ghost" type="button" id="previousWordButton" ${state.session.learnIndex <= 0 ? "disabled" : ""} aria-label="返回上一个单词">上一个</button><button class="primary" type="button" id="nextWordButton" aria-label="进入下一个单词">下一个</button></div>`}
+            ? `<div class="actions single review-actions"><button class="primary block" type="button" id="revealButton">显示答案</button></div>`
+            : `<div class="actions review-actions"><button class="secondary" type="button" id="againButton">还不熟</button><button class="primary" type="button" id="knowButton">认识</button></div>`)
+          : `<div class="actions learn-actions"><button class="ghost learn-prev-btn" type="button" id="previousWordButton" ${state.session.learnIndex <= 0 ? "disabled" : ""} aria-label="返回上一个单词"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button class="secondary learn-review-btn" type="button" id="reviewAgainButton" aria-label="需重温，将当前单词放到今日学习队列末尾">需重温</button><button class="secondary familiar-button" type="button" id="familiarButton" aria-label="很熟悉，标记已学并从今日学习和测验中移除">很熟悉</button><button class="primary" type="button" id="nextWordButton" aria-label="进入下一个单词">下一个<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>`}
       </section>`);
       $("#audioButton")?.addEventListener("click", event => playAudio(word, event.currentTarget));
       if (isReview && !state.revealed) $("#revealButton").addEventListener("click", () => { state.revealed = true; render(); });
@@ -2448,7 +2526,7 @@
         ${lookupFormHTML(result.query, true)}
         ${content}
       </section>
-      <div class="actions single lookup-actions"><button class="secondary block" type="button" id="closeLookupBtn">${state.lookupReturnContext.label}</button></div>`;
+      <div class="actions single lookup-actions"><button class="lookup-back-btn" type="button" id="closeLookupBtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg><span>${state.lookupReturnContext.label}</span></button></div>`;
       main.hidden = true;
       lookupView.hidden = false;
       $("#closeLookupBtn", lookupView).addEventListener("click", closeLookup);

@@ -446,7 +446,9 @@
       text-align: center;
     }
 
-    details.info-section:not([open]) { border-top: 1px solid var(--line); }
+    details.info-section:not([open]),
+    .word-detail + details.analysis-details,
+    details.info-section.section-divider { border-top: 1px solid var(--line); }
     details.info-section summary {
       display: flex;
       align-items: center;
@@ -2124,7 +2126,7 @@
         ${analysisHTML(word.analysis, enableLookup, word.word)}
         ${phraseSectionHTML(word, false, enableLookup)}
         <details class="info-section" open><summary>例句 · ${word.examples.length}</summary><div class="detail-body">${examples}</div></details>
-        <details class="info-section" open><summary>近义词</summary><div class="detail-body"><div class="chip-list">${chipsHTML(word.synonyms, word.word, enableLookup) || `<span class="sub">暂无</span>`}</div></div></details>
+        <details class="info-section section-divider" open><summary>近义词</summary><div class="detail-body"><div class="chip-list">${chipsHTML(word.synonyms, word.word, enableLookup) || `<span class="sub">暂无</span>`}</div></div></details>
         <details class="info-section" open><summary>形似与易混词</summary><div class="detail-body"><div class="chip-list">${chipsHTML(word.confusables, word.word, enableLookup) || `<span class="sub">暂无</span>`}</div></div></details>
         ${etymologySectionHTML(word, false, enableLookup)}`;
     }
